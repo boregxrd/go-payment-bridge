@@ -27,13 +27,16 @@ Write-Host ""
 
 # --- Test 2: Create Payment (Valid) ---
 Write-Host "Test 2: Create Valid Payment" -ForegroundColor Yellow
+# Use timestamp to ensure unique key for each test run
+$timestamp = Get-Date -Format "HHmmss"
+$idempotencyKey = "TEST$timestamp"
 $paymentRequest = @{
     debtor_iban = "FR1112739000504482744411A64"
     debtor_name = "company1"
     creditor_iban = "DE65500105179799248552"
     creditor_name = "beneficiary"
     ammount = 42.99
-    idempotency_unique_key = "TEST000001"
+    idempotency_unique_key = $idempotencyKey
 } | ConvertTo-Json
 
 try {
@@ -100,24 +103,24 @@ try {
 }
 Write-Host ""
 
-# --- Test 6: Check Bank Folder ---
+# Test 6: Check Bank Folder
 Write-Host "Test 6: Verify XML File Generation" -ForegroundColor Yellow
-$xmlFile = "bank\payment_TEST000001.xml"
+$xmlFile = "bank\payment_$idempotencyKey.xml"
 if (Test-Path $xmlFile) {
-    Write-Host "(Success) XML file generated: $xmlFile" -ForegroundColor Green
+    Write-Host "XML file generated: $xmlFile" -ForegroundColor Green
     Write-Host "  Content preview:" -ForegroundColor Gray
     Get-Content $xmlFile | Select-Object -First 5 | ForEach-Object { Write-Host "    $_" -ForegroundColor Gray }
 } else {
-    Write-Host "(Failure) XML file not found: $xmlFile" -ForegroundColor Red
+    Write-Host "XML file not found: $xmlFile" -ForegroundColor Red
 }
 Write-Host ""
 
-# --- Test 7: Simulate Bank Response ---
+# Test 7: Simulate Bank Response
 Write-Host "Test 7: Simulate Bank Response" -ForegroundColor Yellow
-$bankResponse = "ID, STATUS`nTEST000001, PROCESSED"
+$bankResponse = "ID, STATUS`n$idempotencyKey, PROCESSED"
 $responseFile = "bank\bank_response_test.csv"
 $bankResponse | Out-File -FilePath $responseFile -Encoding ASCII
-Write-Host "(Success) Bank response file created: $responseFile" -ForegroundColor Green
+Write-Host "Bank response file created: $responseFile" -ForegroundColor Green
 Write-Host "  Waiting 2 seconds for file watcher to process..." -ForegroundColor Gray
 Start-Sleep -Seconds 2
 

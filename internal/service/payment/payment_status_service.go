@@ -16,9 +16,9 @@ import (
 
 const dirPerm = 0755 // Directory permissions (rwxr-xr-x)
 
-// Watches for bank response files and updates payment status
 type BankResponseWatcher struct {
 	bankFolder     string
+	archiveFolder  string
 	paymentService PaymentService
 	watcher        *fsnotify.Watcher
 }
@@ -31,16 +31,20 @@ func NewBankResponseWatcher(bankFolder string, paymentService PaymentService) (*
 
 	return &BankResponseWatcher{
 		bankFolder:     bankFolder,
+		archiveFolder:  filepath.Join(bankFolder, "archive"),
 		paymentService: paymentService,
 		watcher:        watcher,
 	}, nil
 }
 
-// Begins watching the bank folder for response files
 func (w *BankResponseWatcher) Start(ctx context.Context) error {
-	// Ensure bank folder exists
+	// Ensure bank and archive folders exist
 	if err := os.MkdirAll(w.bankFolder, dirPerm); err != nil {
 		return fmt.Errorf("failed to create bank folder: %w", err)
+	}
+
+	if err := os.MkdirAll(w.archiveFolder, dirPerm); err != nil {
+		return fmt.Errorf("failed to create archive folder: %w", err)
 	}
 
 	// Add bank folder to watcher
@@ -49,6 +53,7 @@ func (w *BankResponseWatcher) Start(ctx context.Context) error {
 	}
 
 	log.Printf("Started watching bank folder: %s", w.bankFolder)
+	log.Printf("Archive folder: %s", w.archiveFolder)
 
 	go w.watchLoop(ctx)
 
@@ -69,8 +74,10 @@ func (w *BankResponseWatcher) watchLoop(ctx context.Context) {
 			}
 
 			// Only process CREATE and WRITE events for CSV files
+			// Ignore files that start with "processed_" to prevent infinite loops
 			if (event.Op&fsnotify.Create == fsnotify.Create || event.Op&fsnotify.Write == fsnotify.Write) &&
-				strings.HasSuffix(strings.ToLower(event.Name), ".csv") {
+				strings.HasSuffix(strings.ToLower(event.Name), ".csv") &&
+				!strings.HasPrefix(filepath.Base(event.Name), "processed_") {
 
 				log.Printf("Detected bank response file: %s", event.Name)
 
@@ -92,6 +99,11 @@ func (w *BankResponseWatcher) watchLoop(ctx context.Context) {
 }
 
 func (w *BankResponseWatcher) processBankResponse(ctx context.Context, filePath string) error {
+	// Check if file still exists (may have been processed by duplicate event)
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		return nil // File already processed, ignore silently
+	}
+
 	records, err := w.readCSV(filePath)
 	if err != nil {
 		return err
@@ -166,9 +178,11 @@ func parsePaymentStatus(statusStr string) (model.PaymentStatus, error) {
 }
 
 func (w *BankResponseWatcher) archiveFile(filePath string) {
-	archivePath := filepath.Join(w.bankFolder, "processed_"+filepath.Base(filePath))
+	archivePath := filepath.Join(w.archiveFolder, filepath.Base(filePath))
 	if err := os.Rename(filePath, archivePath); err != nil {
 		log.Printf("Warning: failed to archive file: %v", err)
+	} else {
+		log.Printf("Archived file to: %s", archivePath)
 	}
 }
 
