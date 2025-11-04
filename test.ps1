@@ -1,5 +1,4 @@
-# Test Script for Mambu Payments API
-# This script demonstrates the full payment flow
+# === Mambu Payments API Test (ASCII-Safe Version) ===
 
 Write-Host "=== Mambu Payments API Test ===" -ForegroundColor Cyan
 Write-Host ""
@@ -16,17 +15,17 @@ $headers = @{
     "Content-Type" = "application/json"
 }
 
-# Test 1: Health Check
+# --- Test 1: Health Check ---
 Write-Host "Test 1: Health Check" -ForegroundColor Yellow
 try {
     $health = Invoke-RestMethod -Uri "$baseUrl/health" -Method GET
-    Write-Host "✓ Health check passed: $($health.status)" -ForegroundColor Green
+    Write-Host "(Success) Health check passed: $($health.status)" -ForegroundColor Green
 } catch {
-    Write-Host "✗ Health check failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "(Failure) Health check failed: $($_.Exception.Message)" -ForegroundColor Red
 }
 Write-Host ""
 
-# Test 2: Create Payment (Valid)
+# --- Test 2: Create Payment (Valid) ---
 Write-Host "Test 2: Create Valid Payment" -ForegroundColor Yellow
 $paymentRequest = @{
     debtor_iban = "FR1112739000504482744411A64"
@@ -39,27 +38,27 @@ $paymentRequest = @{
 
 try {
     $payment = Invoke-RestMethod -Uri "$baseUrl/payments" -Method POST -Headers $headers -Body $paymentRequest
-    Write-Host "✓ Payment created successfully" -ForegroundColor Green
+    Write-Host "(Success) Payment created successfully" -ForegroundColor Green
     Write-Host "  ID: $($payment.id)" -ForegroundColor Gray
     Write-Host "  Status: $($payment.status)" -ForegroundColor Gray
     Write-Host "  Idempotency Key: $($payment.idempotency_unique_key)" -ForegroundColor Gray
 } catch {
-    Write-Host "✗ Payment creation failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "(Failure) Payment creation failed: $($_.Exception.Message)" -ForegroundColor Red
 }
 Write-Host ""
 
-# Test 3: Idempotency Test (Same Key)
+# --- Test 3: Idempotency Test (Same Key) ---
 Write-Host "Test 3: Idempotency Test (Duplicate Request)" -ForegroundColor Yellow
 try {
     $payment2 = Invoke-RestMethod -Uri "$baseUrl/payments" -Method POST -Headers $headers -Body $paymentRequest
-    Write-Host "✓ Idempotency works - returned existing payment" -ForegroundColor Green
+    Write-Host "(Success) Idempotency works - returned existing payment" -ForegroundColor Green
     Write-Host "  ID: $($payment2.id)" -ForegroundColor Gray
 } catch {
-    Write-Host "✗ Idempotency test failed: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "(Failure) Idempotency test failed: $($_.Exception.Message)" -ForegroundColor Red
 }
 Write-Host ""
 
-# Test 4: Invalid Authentication
+# --- Test 4: Invalid Authentication ---
 Write-Host "Test 4: Invalid Authentication" -ForegroundColor Yellow
 $badAuth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("wrong:credentials"))
 $badHeaders = @{
@@ -68,17 +67,17 @@ $badHeaders = @{
 }
 try {
     Invoke-RestMethod -Uri "$baseUrl/payments" -Method POST -Headers $badHeaders -Body $paymentRequest
-    Write-Host "✗ Should have failed authentication" -ForegroundColor Red
+    Write-Host "(Failure) Should have failed authentication" -ForegroundColor Red
 } catch {
     if ($_.Exception.Response.StatusCode -eq 401) {
-        Write-Host "✓ Authentication properly rejected" -ForegroundColor Green
+        Write-Host "(Success) Authentication properly rejected" -ForegroundColor Green
     } else {
-        Write-Host "✗ Unexpected error: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "(Failure) Unexpected error: $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 Write-Host ""
 
-# Test 5: Invalid Request (Bad IBAN)
+# --- Test 5: Invalid Request (Bad IBAN) ---
 Write-Host "Test 5: Invalid Request (Bad IBAN Format)" -ForegroundColor Yellow
 $invalidRequest = @{
     debtor_iban = "INVALID"
@@ -91,42 +90,42 @@ $invalidRequest = @{
 
 try {
     Invoke-RestMethod -Uri "$baseUrl/payments" -Method POST -Headers $headers -Body $invalidRequest
-    Write-Host "✗ Should have failed validation" -ForegroundColor Red
+    Write-Host "(Failure) Should have failed validation" -ForegroundColor Red
 } catch {
     if ($_.Exception.Response.StatusCode -eq 400) {
-        Write-Host "✓ Validation properly rejected invalid IBAN" -ForegroundColor Green
+        Write-Host "(Success) Validation properly rejected invalid IBAN" -ForegroundColor Green
     } else {
-        Write-Host "✗ Unexpected error: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "(Failure) Unexpected error: $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 Write-Host ""
 
-# Test 6: Check Bank Folder
+# --- Test 6: Check Bank Folder ---
 Write-Host "Test 6: Verify XML File Generation" -ForegroundColor Yellow
 $xmlFile = "bank\payment_TEST000001.xml"
 if (Test-Path $xmlFile) {
-    Write-Host "✓ XML file generated: $xmlFile" -ForegroundColor Green
+    Write-Host "(Success) XML file generated: $xmlFile" -ForegroundColor Green
     Write-Host "  Content preview:" -ForegroundColor Gray
     Get-Content $xmlFile | Select-Object -First 5 | ForEach-Object { Write-Host "    $_" -ForegroundColor Gray }
 } else {
-    Write-Host "✗ XML file not found: $xmlFile" -ForegroundColor Red
+    Write-Host "(Failure) XML file not found: $xmlFile" -ForegroundColor Red
 }
 Write-Host ""
 
-# Test 7: Simulate Bank Response
+# --- Test 7: Simulate Bank Response ---
 Write-Host "Test 7: Simulate Bank Response" -ForegroundColor Yellow
 $bankResponse = "ID, STATUS`nTEST000001, PROCESSED"
 $responseFile = "bank\bank_response_test.csv"
 $bankResponse | Out-File -FilePath $responseFile -Encoding ASCII
-Write-Host "✓ Bank response file created: $responseFile" -ForegroundColor Green
+Write-Host "(Success) Bank response file created: $responseFile" -ForegroundColor Green
 Write-Host "  Waiting 2 seconds for file watcher to process..." -ForegroundColor Gray
 Start-Sleep -Seconds 2
 
-# Check if file was processed (moved to processed_*)
-if (Test-Path "bank\processed_bank_response_test.csv") {
-    Write-Host "✓ Bank response file processed successfully" -ForegroundColor Green
+# Check if file was processed (moved to archive/)
+if (Test-Path "bank\archive\bank_response_test.csv") {
+    Write-Host "Bank response file processed successfully" -ForegroundColor Green
 } else {
-    Write-Host "⚠ Bank response file not yet processed (may need more time)" -ForegroundColor Yellow
+    Write-Host "Bank response file not yet processed (may need more time)" -ForegroundColor Yellow
 }
 Write-Host ""
 
@@ -135,4 +134,4 @@ Write-Host ""
 Write-Host "Check the following locations:" -ForegroundColor White
 Write-Host "  Database: data\payments.db" -ForegroundColor Gray
 Write-Host "  XML Files: bank\payment_*.xml" -ForegroundColor Gray
-Write-Host "  Processed Responses: bank\processed_*.csv" -ForegroundColor Gray
+Write-Host "  Processed Responses: bank\archive\*.csv" -ForegroundColor Gray
