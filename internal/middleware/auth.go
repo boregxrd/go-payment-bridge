@@ -1,43 +1,62 @@
 package middleware
 
 import (
+	"errors"
 	"mambu-payments/internal/auth"
 	"net/http"
 )
 
-// AuthMiddleware handles HTTP Basic Authentication
-// Following Single Responsibility - only HTTP auth enforcement
+var (
+	ErrMissingCredentials = errors.New("authentication required")
+	ErrInvalidCredentials = errors.New("invalid credentials")
+)
+
+// AuthMiddleware handles HTTP Basic Authentication using the provided auth service
+// It's in charge of comparing the credentials for each incoming request.
 type AuthMiddleware struct {
-	authService auth.Service
+	authService *auth.BasicAuthService
 }
 
-// NewAuthMiddleware creates a new auth middleware
-// Following Dependency Inversion - depends on auth.Service interface
-func NewAuthMiddleware(authService auth.Service) *AuthMiddleware {
+func NewAuthMiddleware(authService *auth.BasicAuthService) *AuthMiddleware {
 	return &AuthMiddleware{
 		authService: authService,
 	}
 }
 
-// RequireAuth wraps an HTTP handler with authentication
-func (m *AuthMiddleware) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
+func (middleware *AuthMiddleware) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Extract credentials from HTTP Basic Auth header
-		username, password, ok := r.BasicAuth()
-		if !ok {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-			http.Error(w, "Authentication required", http.StatusUnauthorized)
+		// Extracts credentials and validates them
+		if err := middleware.authenticate(r); err != nil {
+			// if failed, respond with 401 Unauthorized
+			middleware.handleAuthError(w, err)
 			return
 		}
 
-		// Authenticate using the auth service
-		if err := m.authService.Authenticate(username, password); err != nil {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
-			return
-		}
-
-		// Call the next handler if authentication succeeds
 		next(w, r)
 	}
+}
+
+func (middleware *AuthMiddleware) authenticate(r *http.Request) error {
+	username, password, ok := r.BasicAuth()
+	if !ok {
+		return ErrMissingCredentials
+	}
+
+	if err := middleware.authService.Authenticate(username, password); err != nil {
+		return ErrInvalidCredentials
+	}
+
+	return nil
+}
+
+// handleAuthError sends the appropriate HTTP error response
+func (middleware *AuthMiddleware) handleAuthError(w http.ResponseWriter, err error) {
+	w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
+
+	if errors.Is(err, ErrMissingCredentials) {
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 }

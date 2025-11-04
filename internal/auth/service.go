@@ -2,36 +2,26 @@ package auth
 
 import "errors"
 
-var (
-	// ErrInvalidCredentials is returned when credentials are invalid
-	ErrInvalidCredentials = errors.New("invalid credentials")
-)
+var ErrInvalidCredentials = errors.New("invalid credentials")
 
-// Service defines the interface for authentication
-// Following Single Responsibility Principle - only auth logic
-type Service interface {
-	// Authenticate verifies username and password
-	Authenticate(username, password string) error
+// BasicAuthService holds valid credentials in memory for the lifetime of the API.
+// Its only purpose is to store the valid username and password at startup,
+// and compare them against incoming credentials on every authenticated request.
+type BasicAuthService struct {
+	username string
+	password string
 }
 
-// basicAuthService implements HTTP Basic Authentication
-type basicAuthService struct {
-	validUsername string
-	validPassword string
-}
-
-// NewBasicAuthService creates a new basic auth service
-// Following Dependency Inversion - depends on interface, not concrete implementation
-func NewBasicAuthService(username, password string) Service {
-	return &basicAuthService{
-		validUsername: username,
-		validPassword: password,
+func NewBasicAuthService(username, password string) *BasicAuthService {
+	return &BasicAuthService{
+		username: username,
+		password: password,
 	}
 }
 
-// Authenticate verifies credentials against configured values
-func (s *basicAuthService) Authenticate(username, password string) error {
-	if username != s.validUsername || password != s.validPassword {
+// Authenticate verifies current credentials against configured values
+func (s *BasicAuthService) Authenticate(username, password string) error {
+	if username != s.username || password != s.password {
 		return ErrInvalidCredentials
 	}
 	return nil
