@@ -14,16 +14,15 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// BankResponseWatcher watches for bank response files and updates payment status
-// Following Single Responsibility - file watching and parsing
+const dirPerm = 0755 // Directory permissions (rwxr-xr-x)
+
+// Watches for bank response files and updates payment status
 type BankResponseWatcher struct {
 	bankFolder     string
 	paymentService PaymentService
 	watcher        *fsnotify.Watcher
 }
 
-// NewBankResponseWatcher creates a new bank response watcher
-// Following Dependency Inversion - depends on service interface
 func NewBankResponseWatcher(bankFolder string, paymentService PaymentService) (*BankResponseWatcher, error) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -37,10 +36,10 @@ func NewBankResponseWatcher(bankFolder string, paymentService PaymentService) (*
 	}, nil
 }
 
-// Start begins watching the bank folder for response files
+// Begins watching the bank folder for response files
 func (w *BankResponseWatcher) Start(ctx context.Context) error {
 	// Ensure bank folder exists
-	if err := os.MkdirAll(w.bankFolder, 0755); err != nil {
+	if err := os.MkdirAll(w.bankFolder, dirPerm); err != nil {
 		return fmt.Errorf("failed to create bank folder: %w", err)
 	}
 
@@ -92,67 +91,85 @@ func (w *BankResponseWatcher) watchLoop(ctx context.Context) {
 	}
 }
 
-// processBankResponse parses a bank response CSV and updates payment status
 func (w *BankResponseWatcher) processBankResponse(ctx context.Context, filePath string) error {
-	// Open and parse CSV file
+	records, err := w.readCSV(filePath)
+	if err != nil {
+		return err
+	}
+
+	w.processRecords(ctx, records)
+	w.archiveFile(filePath)
+
+	return nil
+}
+
+func (w *BankResponseWatcher) readCSV(filePath string) ([][]string, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
-		return fmt.Errorf("failed to open file: %w", err)
+		return nil, fmt.Errorf("failed to open file: %w", err)
 	}
 	defer file.Close()
 
 	reader := csv.NewReader(file)
 	reader.TrimLeadingSpace = true
 
-	// Read all records
 	records, err := reader.ReadAll()
 	if err != nil {
-		return fmt.Errorf("failed to read CSV: %w", err)
+		return nil, fmt.Errorf("failed to read CSV: %w", err)
 	}
 
 	if len(records) < 2 {
-		return fmt.Errorf("invalid CSV: no data rows")
+		return nil, fmt.Errorf("invalid CSV: no data rows")
 	}
 
-	// Skip header and process data rows
+	return records, nil
+}
+
+func (w *BankResponseWatcher) processRecords(ctx context.Context, records [][]string) {
 	for i := 1; i < len(records); i++ {
-		record := records[i]
-		if len(record) < 2 {
-			log.Printf("Skipping invalid record: %v", record)
-			continue
-		}
+		w.processRecord(ctx, records[i])
+	}
+}
 
-		idempotencyKey := strings.TrimSpace(record[0])
-		statusStr := strings.TrimSpace(record[1])
-
-		// Map status string to PaymentStatus
-		var status model.PaymentStatus
-		switch strings.ToUpper(statusStr) {
-		case "PROCESSED":
-			status = model.PaymentStatusProcessed
-		case "REJECTED":
-			status = model.PaymentStatusRejected
-		default:
-			log.Printf("Unknown status '%s' for payment %s", statusStr, idempotencyKey)
-			continue
-		}
-
-		// Update payment status
-		if err := w.paymentService.UpdatePaymentStatus(ctx, idempotencyKey, status); err != nil {
-			log.Printf("Failed to update payment %s: %v", idempotencyKey, err)
-			continue
-		}
-
-		log.Printf("Updated payment %s to status %s", idempotencyKey, status)
+func (w *BankResponseWatcher) processRecord(ctx context.Context, record []string) {
+	if len(record) < 2 {
+		log.Printf("Skipping invalid record: %v", record)
+		return
 	}
 
-	// Archive the processed file
+	idempotencyKey := strings.TrimSpace(record[0])
+	statusStr := strings.TrimSpace(record[1])
+
+	status, err := parsePaymentStatus(statusStr)
+	if err != nil {
+		log.Printf("Unknown status '%s' for payment %s", statusStr, idempotencyKey)
+		return
+	}
+
+	if err := w.paymentService.UpdatePaymentStatus(ctx, idempotencyKey, status); err != nil {
+		log.Printf("Failed to update payment %s: %v", idempotencyKey, err)
+		return
+	}
+
+	log.Printf("Updated payment %s to status %s", idempotencyKey, status)
+}
+
+func parsePaymentStatus(statusStr string) (model.PaymentStatus, error) {
+	switch strings.ToUpper(statusStr) {
+	case "PROCESSED":
+		return model.PaymentStatusProcessed, nil
+	case "REJECTED":
+		return model.PaymentStatusRejected, nil
+	default:
+		return "", fmt.Errorf("unknown status: %s", statusStr)
+	}
+}
+
+func (w *BankResponseWatcher) archiveFile(filePath string) {
 	archivePath := filepath.Join(w.bankFolder, "processed_"+filepath.Base(filePath))
 	if err := os.Rename(filePath, archivePath); err != nil {
 		log.Printf("Warning: failed to archive file: %v", err)
 	}
-
-	return nil
 }
 
 // Close stops the watcher
