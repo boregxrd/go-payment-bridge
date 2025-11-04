@@ -40,4 +40,4 @@ Write-Host "Press Ctrl+C to stop" -ForegroundColor Yellow
 Write-Host ""
 
 # Run the application
-go run cmd/server/main.go
+go run cmd/main.go

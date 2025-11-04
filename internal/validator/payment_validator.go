@@ -12,6 +12,7 @@ import (
 
 const schemaPath = "schema/request_schema.json"
 
+//go:embed schema/request_schema.json
 var schemaFS embed.FS
 
 // Reads and compiles schema once, then for each request it validates it
