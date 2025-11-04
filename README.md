@@ -17,15 +17,14 @@ cmd/server/          # Application entry point
 ├── internal/        # Private application code
 │   ├── model/       # Domain entities
 │   ├── repository/  # Data access layer (SQLite)
-│   ├── service/     # Business logic layer
-│   ├── handler/     # HTTP handlers (presentation)
-│   ├── auth/        # Authentication logic
-│   ├── middleware/  # HTTP middleware
-│   └── validator/   # Request validation
-├── pkg/             # Public reusable packages
-│   ├── xmlgen/      # XML generation
-│   └── filewatcher/ # Bank response monitoring
-└── config/          # Configuration management
+│   ├── service/           # Business logic layer
+│   │   ├── payment/      # Payment services
+│   │   └── xmlgen/       # XML generation service
+│   ├── handler/           # HTTP handlers (presentation)
+│   ├── auth/              # Authentication logic
+│   ├── middleware/        # HTTP middleware
+│   └── validator/         # Request validation
+└── config/                # Configuration management
 ```
 
 ### SOLID Principles Applied
@@ -405,13 +404,13 @@ mambu-api/
 │   ├── model/               # Pure domain entities (no dependencies)
 │   ├── repository/          # Data access (depends on model)
 │   ├── service/             # Business logic (depends on repository interfaces)
-│   ├── handler/             # HTTP layer (depends on service interfaces)
+│   ├── service/             # Business logic services
+│   │   ├── payment/        # Payment processing & status updates
+│   │   └── xmlgen/         # XML generation service
+│   ├── handler/             # HTTP handlers (depends on service)
 │   ├── auth/                # Auth logic (no HTTP concerns)
 │   ├── middleware/          # HTTP middleware (depends on auth)
 │   └── validator/           # Validation (depends on model)
-├── pkg/                     # Public reusable packages
-│   ├── xmlgen/              # XML generation utility
-│   └── filewatcher/         # File monitoring utility
 ├── config/                  # Configuration management
 ├── bank/                    # Runtime: XML files (gitignored)
 ├── data/                    # Runtime: Database (gitignored)

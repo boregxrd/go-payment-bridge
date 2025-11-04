@@ -1,0 +1,39 @@
+# Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+mambu-payments
+server
+
+# Database files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Runtime folders
+bank/
+data/
+
+# Environment files
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Go
+*.test
+*.out
+vendor/
+
+# Logs
+*.log
