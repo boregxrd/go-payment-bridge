@@ -10,29 +10,22 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-// sqlitePaymentRepository implements PaymentRepository for SQLite
-// Following Single Responsibility - only database operations
 type sqlitePaymentRepository struct {
 	db *sql.DB
 }
 
-// NewSQLitePaymentRepository creates a new SQLite payment repository
-// Following Dependency Inversion - returns interface
 func NewSQLitePaymentRepository(dbPath string) (PaymentRepository, error) {
-	// Open database connection
 	db, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open database: %w", err)
+		return nil, fmt.Errorf("failed to init and open database: %w", err)
 	}
 
-	// Test connection
 	if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
 	repo := &sqlitePaymentRepository{db: db}
 
-	// Initialize schema
 	if err := repo.initSchema(); err != nil {
 		return nil, fmt.Errorf("failed to initialize schema: %w", err)
 	}
@@ -40,39 +33,12 @@ func NewSQLitePaymentRepository(dbPath string) (PaymentRepository, error) {
 	return repo, nil
 }
 
-// initSchema creates the payments table if it doesn't exist
 func (r *sqlitePaymentRepository) initSchema() error {
-	query := `
-	CREATE TABLE IF NOT EXISTS payments (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		debtor_iban TEXT NOT NULL,
-		debtor_name TEXT NOT NULL,
-		creditor_iban TEXT NOT NULL,
-		creditor_name TEXT NOT NULL,
-		amount REAL NOT NULL,
-		idempotency_unique_key TEXT NOT NULL UNIQUE,
-		status TEXT NOT NULL,
-		created_at DATETIME NOT NULL,
-		updated_at DATETIME NOT NULL
-	);
-
-	CREATE INDEX IF NOT EXISTS idx_idempotency_key ON payments(idempotency_unique_key);
-	CREATE INDEX IF NOT EXISTS idx_status ON payments(status);
-	`
-
-	_, err := r.db.Exec(query)
+	_, err := r.db.Exec(createTableSQL)
 	return err
 }
 
-// Create inserts a new payment into the database
 func (r *sqlitePaymentRepository) Create(ctx context.Context, payment *model.Payment) error {
-	query := `
-		INSERT INTO payments (
-			debtor_iban, debtor_name, creditor_iban, creditor_name, 
-			amount, idempotency_unique_key, status, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`
-
 	now := time.Now()
 	payment.CreatedAt = now
 	payment.UpdatedAt = now
@@ -80,7 +46,7 @@ func (r *sqlitePaymentRepository) Create(ctx context.Context, payment *model.Pay
 
 	result, err := r.db.ExecContext(
 		ctx,
-		query,
+		queryCreate,
 		payment.DebtorIBAN,
 		payment.DebtorName,
 		payment.CreditorIBAN,
@@ -104,14 +70,8 @@ func (r *sqlitePaymentRepository) Create(ctx context.Context, payment *model.Pay
 	return nil
 }
 
-// GetByIdempotencyKey retrieves a payment by its idempotency key
 func (r *sqlitePaymentRepository) GetByIdempotencyKey(ctx context.Context, key string) (*model.Payment, error) {
-	query := `
-		SELECT id, debtor_iban, debtor_name, creditor_iban, creditor_name,
-			   amount, idempotency_unique_key, status, created_at, updated_at
-		FROM payments
-		WHERE idempotency_unique_key = ?
-	`
+	query := fmt.Sprintf("SELECT %s FROM payments WHERE idempotency_unique_key = ?", selectPaymentFields)
 
 	payment := &model.Payment{}
 	err := r.db.QueryRowContext(ctx, query, key).Scan(
@@ -137,15 +97,8 @@ func (r *sqlitePaymentRepository) GetByIdempotencyKey(ctx context.Context, key s
 	return payment, nil
 }
 
-// UpdateStatus updates the status of a payment
 func (r *sqlitePaymentRepository) UpdateStatus(ctx context.Context, idempotencyKey string, status model.PaymentStatus) error {
-	query := `
-		UPDATE payments
-		SET status = ?, updated_at = ?
-		WHERE idempotency_unique_key = ?
-	`
-
-	result, err := r.db.ExecContext(ctx, query, status, time.Now(), idempotencyKey)
+	result, err := r.db.ExecContext(ctx, queryUpdateStatus, status, time.Now(), idempotencyKey)
 	if err != nil {
 		return fmt.Errorf("failed to update payment status: %w", err)
 	}
@@ -162,7 +115,6 @@ func (r *sqlitePaymentRepository) UpdateStatus(ctx context.Context, idempotencyK
 	return nil
 }
 
-// Close closes the database connection
 func (r *sqlitePaymentRepository) Close() error {
 	return r.db.Close()
 }
