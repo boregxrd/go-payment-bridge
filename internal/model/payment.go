@@ -2,7 +2,6 @@ package model
 
 import "time"
 
-// PaymentStatus represents the status of a payment
 type PaymentStatus string
 
 const (
@@ -11,7 +10,6 @@ const (
 	PaymentStatusRejected  PaymentStatus = "REJECTED"
 )
 
-// Payment represents a payment entity
 type Payment struct {
 	ID                   int64         `json:"id" db:"id"`
 	DebtorIBAN           string        `json:"debtor_iban" db:"debtor_iban"`
@@ -25,7 +23,6 @@ type Payment struct {
 	UpdatedAt            time.Time     `json:"updated_at" db:"updated_at"`
 }
 
-// PaymentRequest represents the incoming payment request
 type PaymentRequest struct {
 	DebtorIBAN           string  `json:"debtor_iban"`
 	DebtorName           string  `json:"debtor_name"`
@@ -35,7 +32,6 @@ type PaymentRequest struct {
 	IdempotencyUniqueKey string  `json:"idempotency_unique_key"`
 }
 
-// BankResponse represents the response from the bank
 type BankResponse struct {
 	ID     string        `csv:"ID"`
 	Status PaymentStatus `csv:"STATUS"`
