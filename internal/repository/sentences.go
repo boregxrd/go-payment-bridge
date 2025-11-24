@@ -15,7 +15,6 @@ const (
 			updated_at DATETIME NOT NULL
 		);
 
-		CREATE INDEX IF NOT EXISTS idx_idempotency_key ON payments(idempotency_unique_key);
 		CREATE INDEX IF NOT EXISTS idx_status ON payments(status);
 	`
 
