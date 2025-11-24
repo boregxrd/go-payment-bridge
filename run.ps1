@@ -1,4 +1,4 @@
-# Mambu Payments API - Run Script
+# go-payment-bridge - Run Script
 
 Write-Host "=== Starting Payment Bridge API ===" -ForegroundColor Cyan
 Write-Host ""
