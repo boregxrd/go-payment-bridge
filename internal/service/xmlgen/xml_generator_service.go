@@ -3,7 +3,7 @@ package xmlgen
 import (
 	"encoding/xml"
 	"fmt"
-	"mambu-payments/internal/model"
+	"go-payment-bridge/internal/model"
 	"os"
 	"path/filepath"
 	"time"

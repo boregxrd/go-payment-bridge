@@ -2,8 +2,8 @@ package handler
 
 import (
 	"encoding/json"
-	"mambu-payments/internal/model"
-	"mambu-payments/internal/service/payment"
+	"go-payment-bridge/internal/model"
+	"go-payment-bridge/internal/service/payment"
 	"net/http"
 	"strings"
 )

@@ -2,7 +2,7 @@ package middleware
 
 import (
 	"errors"
-	"mambu-payments/internal/auth"
+	"go-payment-bridge/internal/auth"
 	"net/http"
 )
 

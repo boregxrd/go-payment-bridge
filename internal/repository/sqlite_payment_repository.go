@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"mambu-payments/internal/model"
+	"go-payment-bridge/internal/model"
 	"time"
 
 	_ "modernc.org/sqlite"

@@ -1,4 +1,4 @@
-module mambu-payments
+module go-payment-bridge
 
 go 1.24.0
 

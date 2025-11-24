@@ -1,6 +1,6 @@
 # Mambu Payments API - Run Script
 
-Write-Host "=== Starting Mambu Payments API ===" -ForegroundColor Cyan
+Write-Host "=== Starting Payment Bridge API ===" -ForegroundColor Cyan
 Write-Host ""
 
 # Load environment variables from .env file

@@ -1,6 +1,6 @@
-# === Mambu Payments API Test (ASCII-Safe Version) ===
+# === Payment Bridge API Test (ASCII-Safe Version) ===
 
-Write-Host "=== Mambu Payments API Test ===" -ForegroundColor Cyan
+Write-Host "=== Payment Bridge API Test ===" -ForegroundColor Cyan
 Write-Host ""
 
 # Configuration

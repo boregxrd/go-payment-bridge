@@ -4,7 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"mambu-payments/internal/model"
+	"go-payment-bridge/internal/model"
 	"strings"
 
 	"github.com/xeipuuv/gojsonschema"

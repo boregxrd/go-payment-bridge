@@ -2,7 +2,7 @@ package payment
 
 import (
 	"context"
-	"mambu-payments/internal/model"
+	"go-payment-bridge/internal/model"
 )
 
 // PaymentService defines the interface for payment business logic

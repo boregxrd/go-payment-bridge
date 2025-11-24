@@ -3,8 +3,8 @@ package payment
 import (
 	"context"
 	"fmt"
-	"mambu-payments/internal/model"
-	"mambu-payments/internal/repository"
+	"go-payment-bridge/internal/model"
+	"go-payment-bridge/internal/repository"
 )
 
 type paymentService struct {

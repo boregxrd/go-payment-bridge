@@ -2,7 +2,7 @@ package repository
 
 import (
 	"context"
-	"mambu-payments/internal/model"
+	"go-payment-bridge/internal/model"
 )
 
 type PaymentRepository interface {

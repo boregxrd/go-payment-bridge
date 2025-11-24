@@ -2,15 +2,15 @@ package main
 
 import (
 	"context"
+	"go-payment-bridge/config"
+	"go-payment-bridge/internal/auth"
+	"go-payment-bridge/internal/handler"
+	"go-payment-bridge/internal/middleware"
+	"go-payment-bridge/internal/repository"
+	paymentservice "go-payment-bridge/internal/service/payment"
+	"go-payment-bridge/internal/service/xmlgen"
+	"go-payment-bridge/internal/validator"
 	"log"
-	"mambu-payments/config"
-	"mambu-payments/internal/auth"
-	"mambu-payments/internal/handler"
-	"mambu-payments/internal/middleware"
-	"mambu-payments/internal/repository"
-	paymentservice "mambu-payments/internal/service/payment"
-	"mambu-payments/internal/service/xmlgen"
-	"mambu-payments/internal/validator"
 	"net/http"
 	"os"
 	"os/signal"
@@ -25,7 +25,7 @@ func main() {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
-	log.Println("Starting Mambu Payments API...")
+	log.Println("Starting Payment Bridge API...")
 
 	// Initialize repository layer
 	// Following Dependency Inversion - interface-based
